@@ -22,6 +22,17 @@ local function wrap(name)
   end
 end
 
+-- Nvim 0.12 moved parsing out of `_on_win` into its own `on_start`, which parses only the
+-- highlighter in `TSHighlighter.active`: none of ours outside the callbacks above
+local function on_win(_, win, buf, topline, botline)
+  for _, hl in pairs(M.cache[buf] or {}) do
+    if hl.enabled then
+      hl.parser:parse({ topline, botline + 1 })
+    end
+  end
+  return wrap("_on_win")(_, win, buf, topline, botline)
+end
+
 M.did_setup = false
 function M.setup()
   if M.did_setup then
@@ -32,12 +43,12 @@ function M.setup()
   -- https://github.com/neovim/neovim/commit/5edbabdbec0ac3fba33be8afc008845130158583
   if TSHighlighter._on_range then
     vim.api.nvim_set_decoration_provider(ns, {
-      on_win = wrap("_on_win"),
+      on_win = on_win,
       on_range = wrap("_on_range"),
     })
   else
     vim.api.nvim_set_decoration_provider(ns, {
-      on_win = wrap("_on_win"),
+      on_win = on_win,
       on_line = wrap("_on_line"),
     })
   end
